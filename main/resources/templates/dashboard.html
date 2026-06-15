@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
+    <title>Dashboard Clínico · Sonidos Cardíacos</title>
+
+    <!-- Tailwind CSS + Configuración unificada -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- SweetAlert2 -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <!-- Font Awesome 6 -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <!-- Google Fonts: Plus Jakarta Sans (coherente con el otro panel) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'ui-sans-serif', 'system-ui']
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f4f8fb',
+                            100: '#e8f0f7',
+                            200: '#d4e4f0',
+                            300: '#aecedf',
+                            400: '#7faec8',
+                            500: '#568eaf',
+                            600: '#3d7293',
+                            700: '#2f5b77',
+                            800: '#284b63',
+                            900: '#243f53'
+                        }
+                    },
+                    boxShadow: {
+                        soft: '0 18px 45px rgba(36, 63, 83, 0.08)',
+                        card: '0 12px 30px rgba(36, 63, 83, 0.07)',
+                        hover: '0 20px 30px -12px rgba(0, 0, 0, 0.12)'
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.4s ease-out',
+                        'slide-up': 'slideUp 0.3s ease-out',
+                        'scale-in': 'scaleIn 0.2s ease-out'
+                    },
+                    keyframes: {
+                        fadeIn: { '0%': { opacity: '0' }, '100%': { opacity: '1' } },
+                        slideUp: { '0%': { transform: 'translateY(12px)', opacity: '0' }, '100%': { transform: 'translateY(0)', opacity: '1' } },
+                        scaleIn: { '0%': { transform: 'scale(0.95)', opacity: '0' }, '100%': { transform: 'scale(1)', opacity: '1' } }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        html { scroll-behavior: smooth; }
+        body {
+            background: radial-gradient(circle at top left, rgba(212, 228, 240, 0.4) 0%, #ffffff 70%);
+        }
+        *:focus-visible {
+            outline: 2px solid #3d7293;
+            outline-offset: 2px;
+            border-radius: 8px;
+        }
+        .card-hover {
+            transition: all 0.25s ease;
+        }
+        .card-hover:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 20px 25px -12px rgba(0, 0, 0, 0.08);
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #eef2f6; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb { background: #7faec8; border-radius: 10px; }
+
+        /* Estilos adicionales para inputs y selects */
+        select, input {
+            transition: all 0.15s ease;
+        }
+        select:focus, input:focus {
+            outline: none;
+            border-color: #568eaf;
+            box-shadow: 0 0 0 3px rgba(86, 142, 175, 0.1);
+        }
+        .nav-link {
+            transition: all 0.2s;
+            position: relative;
+        }
+        .nav-link:hover {
+            background-color: #f1f5f9;
+            border-color: #cbd5e1;
+        }
+        .nav-link.active {
+            background-color: #eef2ff;
+            border-color: #568eaf;
+            color: #3d7293;
+        }
+        /* Efecto ripple */
+        .ripple {
+            position: relative;
+            overflow: hidden;
+        }
+        .ripple:after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255,255,255,0.5);
+            transform: translate(-50%, -50%);
+            transition: width 0.3s, height 0.3s;
+        }
+        .ripple:active:after {
+            width: 200px;
+            height: 200px;
+            opacity: 0;
+        }
+        /* Animación escalonada tarjetas */
+        .metric-card:nth-child(1) { animation-delay: 0s; }
+        .metric-card:nth-child(2) { animation-delay: 0.1s; }
+        .metric-card:nth-child(3) { animation-delay: 0.2s; }
+    </style>
+</head>
+<body class="font-sans antialiased">
+
+<!-- Header con iconos y estilos unificados -->
+<div class="bg-white/80 backdrop-blur-sm border-b border-slate-200 sticky top-0 z-20 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="h-10 w-10 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center shadow-md">
+                    <i class="fas fa-stethoscope text-white text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-bold text-brand-800 tracking-tight">Dashboard Clínico</h1>
+                    <p class="text-sm text-slate-500 mt-0.5">
+                        <i class="fas fa-user-md mr-1 text-brand-400 text-xs"></i>
+                        Bienvenido, <strong class="text-slate-700" th:text="${username}"></strong> · 
+                        Rol: <span class="px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700" th:text="${role}"></span>
+                    </p>
+                </div>
+            </div>
+            <div class="flex gap-3">
+                <a th:href="@{/dashboard/apk/download}" 
+                   class="ripple px-4 py-2 text-sm font-medium rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition shadow-sm flex items-center gap-2"
+                   onclick="confirmarDescargaAPK(event)">
+                    <i class="fas fa-download text-brand-500"></i> Descargar APK
+                </a>
+                <a th:href="@{/auth/logout}" 
+                   class="ripple px-4 py-2 text-sm font-medium rounded-xl border border-red-200 text-red-700 hover:bg-red-50 transition flex items-center gap-2">
+                    <i class="fas fa-sign-out-alt"></i> Cerrar sesión
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Barra de navegación para módulos de gestión -->
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-4" sec:authorize="hasAnyAuthority('ROLE_SUPER_USER','ROLE_ADMIN')">
+    <div class="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-2">
+        <a sec:authorize="hasAuthority('ROLE_SUPER_USER')" th:href="@{/dashboard/users}" 
+           class="nav-link px-4 py-2 text-sm font-medium rounded-lg text-slate-700 hover:bg-slate-100 border border-transparent hover:border-slate-200 transition flex items-center gap-2">
+            <i class="fas fa-users text-brand-500"></i> Usuarios
+        </a>
+        <a th:href="@{/dashboard/instituciones}" 
+           class="nav-link px-4 py-2 text-sm font-medium rounded-lg text-slate-700 hover:bg-slate-100 border border-transparent hover:border-slate-200 transition flex items-center gap-2">
+            <i class="fas fa-hospital text-brand-500"></i> Instituciones
+        </a>
+        <a th:href="@{/dashboard/focos}" 
+           class="nav-link px-4 py-2 text-sm font-medium rounded-lg text-slate-700 hover:bg-slate-100 border border-transparent hover:border-slate-200 transition flex items-center gap-2">
+            <i class="fas fa-microphone-alt text-brand-500"></i> Focos
+        </a>
+        <a th:href="@{/dashboard/categorias-anomalias}" 
+           class="nav-link px-4 py-2 text-sm font-medium rounded-lg text-slate-700 hover:bg-slate-100 border border-transparent hover:border-slate-200 transition flex items-center gap-2">
+            <i class="fas fa-tags text-brand-500"></i> Categorías / Anomalías
+        </a>
+        <a th:href="@{/dashboard/enfermedades}" 
+           class="nav-link px-4 py-2 text-sm font-medium rounded-lg text-slate-700 hover:bg-slate-100 border border-transparent hover:border-slate-200 transition flex items-center gap-2">
+            <i class="fas fa-heartbeat text-brand-500"></i> Enfermedades base
+        </a>
+        <div class="h-6 w-px bg-slate-300 mx-1 hidden sm:block"></div>
+        <div class="relative group">
+            <button class="nav-link px-4 py-2 text-sm font-medium rounded-lg text-slate-700 hover:bg-slate-100 border border-transparent hover:border-slate-200 transition flex items-center gap-2">
+                <i class="fas fa-chart-line text-brand-500"></i> Reportes Rápidos
+                <i class="fas fa-chevron-down text-xs ml-1"></i>
+            </button>
+            <div class="absolute right-0 mt-2 w-48 bg-white rounded-xl shadow-soft border border-slate-200 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-10">
+                <a href="#" onclick="exportarReporte('pdf'); return false;" class="flex items-center gap-3 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 rounded-t-xl">
+                    <i class="fas fa-file-pdf text-red-500"></i> Exportar PDF
+                </a>
+                <a href="#" onclick="exportarReporte('excel'); return false;" class="flex items-center gap-3 px-4 py-2 text-sm text-slate-700 hover:bg-slate-50 rounded-b-xl">
+                    <i class="fas fa-file-excel text-emerald-600"></i> Exportar Excel
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Mensajes informativos -->
+    <div th:if="${infoMessage}" class="animate-fade-in bg-blue-50 border-l-4 border-blue-500 text-blue-700 p-4 rounded-lg shadow-sm flex items-center gap-2">
+        <i class="fas fa-info-circle"></i> <span th:text="${infoMessage}"></span>
+    </div>
+    <div th:if="${errorMessage}" class="animate-fade-in bg-amber-50 border-l-4 border-amber-500 text-amber-700 p-4 rounded-lg shadow-sm flex items-center gap-2">
+        <i class="fas fa-exclamation-triangle"></i> <span th:text="${errorMessage}"></span>
+    </div>
+
+    <!-- Panel de filtros avanzados + exportación al inicio -->
+    <div class="bg-white rounded-2xl shadow-card border border-slate-200 p-5 transition-all duration-200 card-hover animate-slide-up">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <h2 class="text-sm font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-2">
+                <i class="fas fa-sliders-h text-brand-500"></i> Filtros avanzados
+            </h2>
+            <div class="flex gap-2">
+                <button type="submit" form="filterForm" class="ripple px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium rounded-xl transition shadow-sm flex items-center gap-2">
+                    <i class="fas fa-filter"></i> Aplicar filtros
+                </button>
+                <a th:href="@{/dashboard}" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-medium rounded-xl transition flex items-center gap-2">
+                    <i class="fas fa-eraser"></i> Limpiar filtros
+                </a>
+            </div>
+        </div>
+        <form id="filterForm" method="get" th:action="@{/dashboard}" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div>
+                <label class="block text-xs font-medium text-slate-500 mb-1"><i class="fas fa-search mr-1"></i> Diagnóstico</label>
+                <input type="text" name="q" th:value="${filtroQ}" class="w-full rounded-xl border-slate-200 p-2.5 text-sm focus:border-brand-400" placeholder="Ej: soplo sistólico">
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-500 mb-1"><i class="fas fa-building mr-1"></i> Institución</label>
+                <select name="institucionId" class="w-full rounded-xl border-slate-200 p-2.5 text-sm bg-white">
+                    <option value="">Todas</option>
+                    <option th:each="entry : ${institucionOptions}" th:value="${entry.key}" th:text="${entry.value}" th:selected="${filtroInstitucionId != null and filtroInstitucionId == entry.key}"></option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-500 mb-1"><i class="fas fa-head-side-medical mr-1"></i> Foco auscultatorio</label>
+                <select name="focoId" class="w-full rounded-xl border-slate-200 p-2.5 text-sm bg-white">
+                    <option value="">Todos</option>
+                    <option th:each="entry : ${focoOptions}" th:value="${entry.key}" th:text="${entry.value}" th:selected="${filtroFocoId != null and filtroFocoId == entry.key}"></option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-500 mb-1"><i class="fas fa-exclamation-circle mr-1"></i> Categoría de anomalía</label>
+                <select name="categoriaId" class="w-full rounded-xl border-slate-200 p-2.5 text-sm bg-white">
+                    <option value="">Todas</option>
+                    <option th:each="entry : ${categoriaOptions}" th:value="${entry.key}" th:text="${entry.value}" th:selected="${filtroCategoriaId != null and filtroCategoriaId == entry.key}"></option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-500 mb-1"><i class="fas fa-venus-mars mr-1"></i> Género</label>
+                <select name="genero" class="w-full rounded-xl border-slate-200 p-2.5 text-sm bg-white">
+                    <option value="">Todos</option>
+                    <option th:each="g : ${generoOptions}" th:value="${g}" th:text="${g}" th:selected="${filtroGenero != null and filtroGenero == g}"></option>
+                </select>
+            </div>
+            <div class="flex gap-2">
+                <div class="flex-1"><label class="block text-xs font-medium text-slate-500 mb-1"><i class="fas fa-calendar-alt mr-1"></i> Edad mín</label><input type="number" name="edadMin" th:value="${filtroEdadMin}" class="w-full rounded-xl border-slate-200 p-2.5 text-sm" min="0"></div>
+                <div class="flex-1"><label class="block text-xs font-medium text-slate-500 mb-1">Edad máx</label><input type="number" name="edadMax" th:value="${filtroEdadMax}" class="w-full rounded-xl border-slate-200 p-2.5 text-sm" min="0"></div>
+            </div>
+            <div class="flex gap-2">
+                <div class="flex-1"><label class="block text-xs font-medium text-slate-500 mb-1"><i class="fas fa-calendar-week mr-1"></i> Desde</label><input type="date" name="desde" th:value="${filtroDesde}" class="w-full rounded-xl border-slate-200 p-2.5 text-sm"></div>
+                <div class="flex-1"><label class="block text-xs font-medium text-slate-500 mb-1">Hasta</label><input type="date" name="hasta" th:value="${filtroHasta}" class="w-full rounded-xl border-slate-200 p-2.5 text-sm"></div>
+            </div>
+            <div>
+                <label class="block text-xs font-medium text-slate-500 mb-1"><i class="fas fa-disease mr-1"></i> Enfermedad base</label>
+                <select name="conEnfermedadBase" class="w-full rounded-xl border-slate-200 p-2.5 text-sm bg-white">
+                    <option value="">Todos</option>
+                    <option value="true" th:selected="${filtroConEnfermedadBase != null and filtroConEnfermedadBase}">Con enfermedad base</option>
+                    <option value="false" th:selected="${filtroConEnfermedadBase != null and !filtroConEnfermedadBase}">Sin enfermedad base</option>
+                </select>
+            </div>
+        </form>
+        <!-- Exportación al inicio justo debajo -->
+        <div class="mt-5 pt-4 border-t border-slate-100 flex flex-wrap justify-between items-center gap-3">
+            <div th:if="${hasActiveFilters}" class="text-xs text-brand-600 flex items-center gap-1">
+                <i class="fas fa-filter"></i> Se está visualizando un subconjunto filtrado de datos.
+            </div>
+            <div class="flex flex-wrap gap-3 ml-auto">
+                <span class="text-sm text-slate-500 flex items-center gap-1"><i class="fas fa-download"></i> Exportar reporte:</span>
+                <a th:href="@{/dashboard/export(format='pdf', q=${filtroQ}, institucionId=${filtroInstitucionId}, focoId=${filtroFocoId}, categoriaId=${filtroCategoriaId}, genero=${filtroGenero}, edadMin=${filtroEdadMin}, edadMax=${filtroEdadMax}, desde=${filtroDesde}, hasta=${filtroHasta}, conEnfermedadBase=${filtroConEnfermedadBase})}"
+                   class="ripple px-5 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-medium transition shadow-sm flex items-center gap-2">
+                    <i class="fas fa-file-pdf"></i> PDF
+                </a>
+                <a th:href="@{/dashboard/export(format='excel', q=${filtroQ}, institucionId=${filtroInstitucionId}, focoId=${filtroFocoId}, categoriaId=${filtroCategoriaId}, genero=${filtroGenero}, edadMin=${filtroEdadMin}, edadMax=${filtroEdadMax}, desde=${filtroDesde}, hasta=${filtroHasta}, conEnfermedadBase=${filtroConEnfermedadBase})}"
+                   class="ripple px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-medium transition shadow-sm flex items-center gap-2">
+                    <i class="fas fa-file-excel"></i> Excel
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dashboard principal -->
+    <div th:if="${reportReady}" class="animate-fade-in space-y-6">
+        
+
+        <div th:if="${showPathologyInsights}" class="space-y-6">
+            <!-- Resumen general -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            <div class="metric-card bg-white rounded-2xl shadow-card border border-slate-200 p-5 flex items-center justify-between card-hover animate-scale-in">
+                <div><p class="text-sm text-slate-500 font-medium">Total de registros</p><p class="text-3xl font-bold text-brand-700" th:text="${totalRegistros}">0</p></div>
+                <div class="h-12 w-12 rounded-full bg-brand-100 flex items-center justify-center text-brand-600"><i class="fas fa-database text-xl"></i></div>
+            </div>
+            <!-- Tarjetas de métricas -->
+                <div class="metric-card bg-white rounded-2xl shadow-card border border-slate-200 p-5 flex items-center justify-between card-hover animate-scale-in">
+                    <div><p class="text-sm text-slate-500 font-medium">Sonidos normales</p><p class="text-3xl font-bold text-emerald-600" th:text="${normalPct} + '%'">0%</p></div>
+                    <div class="h-12 w-12 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-600"><i class="fas fa-heartbeat text-xl"></i></div>
+                </div>
+                <div class="metric-card bg-white rounded-2xl shadow-card border border-slate-200 p-5 flex items-center justify-between card-hover animate-scale-in">
+                    <div><p class="text-sm text-slate-500 font-medium">Sonidos anormales</p><p class="text-3xl font-bold text-amber-600" th:text="${anormalPct} + '%'">0%</p></div>
+                    <div class="h-12 w-12 rounded-full bg-amber-100 flex items-center justify-center text-amber-600"><i class="fas fa-exclamation-triangle text-xl"></i></div>
+                </div>
+            </div>
+
+            <!-- Anomalía más frecuente -->
+            <div class="bg-white rounded-2xl shadow-card border border-slate-200 p-5 card-hover flex items-center justify-between">
+                <div>
+                    <p class="text-xs text-slate-400 uppercase tracking-wider">Anomalía más frecuente</p>
+                    <p class="text-xl font-bold text-slate-800" th:text="${anomaliaTop}">-</p>
+                </div>
+                <i class="fas fa-chart-simple text-3xl text-brand-300"></i>
+            </div>
+
+            <!-- Gráficos -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="bg-white rounded-2xl shadow-card border border-slate-200 p-5 card-hover">
+                    <h3 class="font-bold text-slate-800 mb-1 flex items-center gap-2"><i class="fas fa-chart-pie text-brand-500"></i> Proporción normal vs anormal</h3>
+                    <div class="h-56 relative"><canvas id="normalChart"></canvas></div>
+                    <div id="normalEmpty" class="hidden h-56 flex items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 text-sm text-slate-500 text-center px-4">No hay datos que coincidan con los parámetros de búsqueda para esta gráfica.</div>
+                    <div class="flex justify-center gap-4 mt-3 text-sm" id="normalLegend"></div>
+                </div>
+                <div class="bg-white rounded-2xl shadow-card border border-slate-200 p-5 card-hover">
+                    <h3 class="font-bold text-slate-800 mb-1 flex items-center gap-2"><i class="fas fa-chart-bar text-brand-500"></i> Registros por anomalía</h3>
+                    <div class="relative h-64">
+                        <canvas id="anomaliaChart" class="absolute inset-0"></canvas>
+                        <div id="anomaliaEmpty" class="hidden absolute inset-0 flex items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 text-sm text-slate-500 text-center px-4">No hay datos que coincidan con los parámetros de búsqueda para esta gráfica.</div>
+                    </div>
+                    <div class="flex flex-wrap gap-3 mt-3 text-xs" id="anomaliaLegend"></div>
+                </div>
+                <div class="bg-white rounded-2xl shadow-card border border-slate-200 p-5 card-hover">
+                    <h3 class="font-bold text-slate-800 mb-1 flex items-center gap-2"><i class="fas fa-microphone-alt text-brand-500"></i> Registros por foco auscultatorio</h3>
+                    <div class="h-64"><canvas id="focoChart"></canvas></div>
+                    <div id="focoEmpty" class="hidden h-64 flex items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 text-sm text-slate-500 text-center px-4">No hay datos que coincidan con los parámetros de búsqueda para esta gráfica.</div>
+                    <div class="flex flex-wrap gap-3 mt-3 text-xs" id="focoLegend"></div>
+                </div>
+                <div class="bg-white rounded-2xl shadow-card border border-slate-200 p-5 card-hover">
+                    <h3 class="font-bold text-slate-800 mb-1 flex items-center gap-2"><i class="fas fa-building text-brand-500"></i> Registros por institución</h3>
+                    <div class="h-64"><canvas id="institucionChart"></canvas></div>
+                    <div id="institucionEmpty" class="hidden h-64 flex items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 text-sm text-slate-500 text-center px-4">No hay datos que coincidan con los parámetros de búsqueda para esta gráfica.</div>
+                    <div class="flex flex-wrap gap-3 mt-3 text-xs" id="institucionLegend"></div>
+                </div>
+                <div class="bg-white rounded-2xl shadow-card border border-slate-200 p-5 card-hover lg:col-span-2">
+                    <h3 class="font-bold text-slate-800 mb-1 flex items-center gap-2"><i class="fas fa-chart-line text-brand-500"></i> Evolución temporal de registros</h3>
+                    <div class="h-72"><canvas id="timelineChart"></canvas></div>
+                    <div id="timelineEmpty" class="hidden h-72 flex items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 text-sm text-slate-500 text-center px-4">No hay datos que coincidan con los parámetros de búsqueda para esta gráfica.</div>
+                </div>
+                <div class="bg-white rounded-2xl shadow-card border border-slate-200 p-5 card-hover">
+                    <h3 class="font-bold text-slate-800 mb-1 flex items-center gap-2"><i class="fas fa-chart-line text-brand-500"></i> Valvulopatías por rango etario</h3>
+                    <div class="h-64"><canvas id="valvAgeChart"></canvas></div>
+                    <div id="valvAgeEmpty" class="hidden h-64 flex items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 text-sm text-slate-500 text-center px-4">No hay datos que coincidan con los parámetros de búsqueda para esta gráfica.</div>
+                    <div class="flex flex-wrap gap-3 mt-3 text-xs" id="valvAgeLegend"></div>
+                </div>
+                <div class="bg-white rounded-2xl shadow-card border border-slate-200 p-5 card-hover">
+                    <h3 class="font-bold text-slate-800 mb-1 flex items-center gap-2"><i class="fas fa-venus-mars text-brand-500"></i> Valvulopatías por género</h3>
+                    <div class="h-64"><canvas id="valvGenderChart"></canvas></div>
+                    <div id="valvGenderEmpty" class="hidden h-64 flex items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 text-sm text-slate-500 text-center px-4">No hay datos que coincidan con los parámetros de búsqueda para esta gráfica.</div>
+                    <div class="flex justify-center gap-6 mt-3" id="valvGenderLegend"></div>
+                </div>
+                <div class="bg-white rounded-2xl shadow-card border border-slate-200 p-5 card-hover lg:col-span-2">
+                    <h3 class="font-bold text-slate-800 mb-1 flex items-center gap-2"><i class="fas fa-disease text-brand-500"></i> Relación con enfermedades de base</h3>
+                    <div class="h-72 flex flex-wrap justify-center"><canvas id="valvDiseaseChart" style="max-height:220px"></canvas></div>
+                    <div id="valvDiseaseEmpty" class="hidden h-72 flex items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50 text-sm text-slate-500 text-center px-4">No hay datos que coincidan con los parámetros de búsqueda para esta gráfica.</div>
+                    <div class="flex justify-center gap-6 mt-2" id="valvDiseaseLegend"></div>
+                </div>
+            </div>
+        </div>
+
+        <div th:unless="${showPathologyInsights}" class="bg-white rounded-2xl shadow-card border border-slate-200 p-5 card-hover flex items-center justify-between">
+            <div>
+                <p class="text-xs text-slate-400 uppercase tracking-wider">Sin anomalías ni valvulopatías</p>
+                <p class="text-xl font-bold text-slate-800">Todos los registros del filtro actual son sonidos normales.</p>
+            </div>
+            <i class="fas fa-shield-heart text-3xl text-emerald-400"></i>
+        </div>
+    </div>
+</div>
+
+<script th:inline="javascript">
+    // Datos desde backend
+    const normalLabels      = /*[[${normalStatusLabels}]]*/ [];
+    const normalData        = /*[[${normalStatusData}]]*/ [];
+    const anomaliaLabels    = /*[[${anomaliaLabels}]]*/ [];
+    const anomaliaData      = /*[[${anomaliaData}]]*/ [];
+    const focoLabels        = /*[[${focoLabels}]]*/ [];
+    const focoData          = /*[[${focoData}]]*/ [];
+    const institucionLabels = /*[[${institucionLabels}]]*/ [];
+    const institucionData   = /*[[${institucionData}]]*/ [];
+    const timelineLabels    = /*[[${timelineLabels}]]*/ [];
+    const timelineData      = /*[[${timelineData}]]*/ [];
+    const valvAgeLabels     = /*[[${valvAgeLabels}]]*/ [];
+    const valvAgeData       = /*[[${valvAgeData}]]*/ [];
+    const valvGenderLabels  = /*[[${valvGenderLabels}]]*/ [];
+    const valvGenderData    = /*[[${valvGenderData}]]*/ [];
+    const valvDiseaseLabels = /*[[${valvDiseaseLabels}]]*/ [];
+    const valvDiseaseData   = /*[[${valvDiseaseData}]]*/ [];
+
+    const PALETTES = {
+        normal:      ['#2D7A55', '#E2734A'],
+        anomalia:    ['#568eaf', '#7faec8', '#aecedf', '#A5DEAF', '#5B6FD4', '#CC6B8E', '#D4A35B', '#7CC4A8', '#AA83D4', '#7B9ACC', '#C47A20'],
+        foco:        ['#568eaf', '#7faec8', '#aecedf', '#A5DEAF'],
+        institucion: ['#5B6FD4', '#CC6B8E', '#7CC4A8', '#D4A35B', '#A5DEAF', '#85C9D6'],
+        timeline:    '#3d7293',
+        valvAge:     ['#568eaf', '#7faec8', '#aecedf', '#A5DEAF'],
+        valvGender:  ['#5B6FD4', '#CC6B8E'],
+        valvDisease: ['#E2734A', '#7CC4A8']
+    };
+
+    function buildLegend(containerId, labels, colors, data) {
+        const total = data.reduce((a, b) => a + b, 0);
+        const el = document.getElementById(containerId);
+        if (!el) return;
+        el.innerHTML = labels.map((l, i) => {
+            const pct = total > 0 ? Math.round(data[i] / total * 100) : 0;
+            return `<span class="inline-flex items-center gap-1.5 text-xs text-slate-600"><span class="w-3 h-3 rounded-sm" style="background:${colors[i % colors.length]}"></span> ${l} <span class="font-semibold text-slate-800">${pct}%</span></span>`;
+        }).join('');
+    }
+
+    function createChart(ctx, type, data, options) {
+        return new Chart(ctx, { type, data, options });
+    }
+
+    function hasChartData(data) {
+        return Array.isArray(data) && data.some(value => Number(value) > 0);
+    }
+
+    function toggleEmptyState(canvasId, emptyId, legendId, hasData) {
+        const canvas = document.getElementById(canvasId);
+        const empty = document.getElementById(emptyId);
+        const legend = document.getElementById(legendId);
+
+        if (canvas) canvas.classList.toggle('hidden', !hasData);
+        if (empty) empty.classList.toggle('hidden', hasData);
+        if (legend && !hasData) legend.innerHTML = '';
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+        const normalCtx = document.getElementById('normalChart')?.getContext('2d');
+        const normalHasData = hasChartData(normalData);
+        toggleEmptyState('normalChart', 'normalEmpty', 'normalLegend', normalHasData);
+        if (normalCtx && normalHasData) {
+            createChart(normalCtx, 'doughnut', {
+                labels: normalLabels,
+                datasets: [{ data: normalData, backgroundColor: PALETTES.normal, borderWidth: 0, hoverOffset: 8, spacing: 2 }]
+            }, { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ` ${ctx.parsed} registros (${Math.round(ctx.parsed / normalData.reduce((a,b)=>a+b,0)*100)}%)` } } } });
+            buildLegend('normalLegend', normalLabels, PALETTES.normal, normalData);
+        }
+        const anomCtx = document.getElementById('anomaliaChart')?.getContext('2d');
+        const anomaliaHasData = hasChartData(anomaliaData);
+        toggleEmptyState('anomaliaChart', 'anomaliaEmpty', 'anomaliaLegend', anomaliaHasData);
+        if (anomCtx && anomaliaHasData) {
+            createChart(anomCtx, 'bar', {
+                labels: anomaliaLabels,
+                datasets: [{ label: 'Registros', data: anomaliaData, backgroundColor: PALETTES.anomalia, borderRadius: 8, borderSkipped: false }]
+            }, { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ` ${ctx.parsed.y} registros` } } }, scales: { x: { grid: { display: false }, ticks: { font: { size: 11 } } }, y: { grid: { color: '#e2e8f0' }, ticks: { stepSize: 1 } } } });
+            buildLegend('anomaliaLegend', anomaliaLabels, PALETTES.anomalia, anomaliaData);
+        }
+        const focoCtx = document.getElementById('focoChart')?.getContext('2d');
+        const focoHasData = hasChartData(focoData);
+        toggleEmptyState('focoChart', 'focoEmpty', 'focoLegend', focoHasData);
+        if (focoCtx && focoHasData) {
+            createChart(focoCtx, 'bar', {
+                labels: focoLabels,
+                datasets: [{ label: 'Registros', data: focoData, backgroundColor: PALETTES.foco, borderRadius: 8 }]
+            }, { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ` ${ctx.parsed.y} registros` } } }, scales: { x: { grid: { display: false } }, y: { grid: { color: '#e2e8f0' } } } });
+            buildLegend('focoLegend', focoLabels, PALETTES.foco, focoData);
+        }
+        const instCtx = document.getElementById('institucionChart')?.getContext('2d');
+        const institucionHasData = hasChartData(institucionData);
+        toggleEmptyState('institucionChart', 'institucionEmpty', 'institucionLegend', institucionHasData);
+        if (instCtx && institucionHasData) {
+            createChart(instCtx, 'bar', {
+                labels: institucionLabels,
+                datasets: [{ label: 'Registros', data: institucionData, backgroundColor: PALETTES.institucion, borderRadius: 8 }]
+            }, { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ` ${ctx.parsed.y} registros` } } }, scales: { x: { grid: { display: false } }, y: { grid: { color: '#e2e8f0' } } } });
+            buildLegend('institucionLegend', institucionLabels, PALETTES.institucion, institucionData);
+        }
+        const timeCtx = document.getElementById('timelineChart')?.getContext('2d');
+        const timelineHasData = hasChartData(timelineData);
+        toggleEmptyState('timelineChart', 'timelineEmpty', null, timelineHasData);
+        if (timeCtx && timelineHasData) {
+            createChart(timeCtx, 'line', {
+                labels: timelineLabels,
+                datasets: [{ label: 'Registros', data: timelineData, borderColor: PALETTES.timeline, backgroundColor: 'rgba(61,114,147,0.1)', fill: true, tension: 0.3, pointRadius: 4, pointBackgroundColor: PALETTES.timeline, pointHoverRadius: 6 }]
+            }, { responsive: true, maintainAspectRatio: false, plugins: { tooltip: { callbacks: { label: ctx => ` ${ctx.parsed.y} registros` } } }, scales: { x: { grid: { display: false } }, y: { grid: { color: '#e2e8f0' } } } });
+        }
+        const ageCtx = document.getElementById('valvAgeChart')?.getContext('2d');
+        const ageHasData = hasChartData(valvAgeData);
+        toggleEmptyState('valvAgeChart', 'valvAgeEmpty', 'valvAgeLegend', ageHasData);
+        if (ageCtx && ageHasData) {
+            createChart(ageCtx, 'bar', {
+                labels: valvAgeLabels,
+                datasets: [{ label: 'Pacientes', data: valvAgeData, backgroundColor: PALETTES.valvAge, borderRadius: 8 }]
+            }, { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ` ${ctx.parsed.y} pacientes` } } }, scales: { x: { grid: { display: false } }, y: { grid: { color: '#e2e8f0' } } } });
+            buildLegend('valvAgeLegend', valvAgeLabels, PALETTES.valvAge, valvAgeData);
+        }
+        const genderCtx = document.getElementById('valvGenderChart')?.getContext('2d');
+        const genderHasData = hasChartData(valvGenderData);
+        toggleEmptyState('valvGenderChart', 'valvGenderEmpty', 'valvGenderLegend', genderHasData);
+        if (genderCtx && genderHasData) {
+            createChart(genderCtx, 'doughnut', {
+                labels: valvGenderLabels,
+                datasets: [{ data: valvGenderData, backgroundColor: PALETTES.valvGender, borderWidth: 0, hoverOffset: 8, cutout: '65%' }]
+            }, { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ` ${ctx.parsed} pacientes (${Math.round(ctx.parsed / valvGenderData.reduce((a,b)=>a+b,0)*100)}%)` } } } });
+            buildLegend('valvGenderLegend', valvGenderLabels, PALETTES.valvGender, valvGenderData);
+        }
+        const diseaseCtx = document.getElementById('valvDiseaseChart')?.getContext('2d');
+        const diseaseHasData = hasChartData(valvDiseaseData);
+        toggleEmptyState('valvDiseaseChart', 'valvDiseaseEmpty', 'valvDiseaseLegend', diseaseHasData);
+        if (diseaseCtx && diseaseHasData) {
+            createChart(diseaseCtx, 'doughnut', {
+                labels: valvDiseaseLabels,
+                datasets: [{ data: valvDiseaseData, backgroundColor: PALETTES.valvDisease, borderWidth: 0, hoverOffset: 8, cutout: '60%' }]
+            }, { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => ` ${ctx.parsed} pacientes (${Math.round(ctx.parsed / valvDiseaseData.reduce((a,b)=>a+b,0)*100)}%)` } } } });
+            buildLegend('valvDiseaseLegend', valvDiseaseLabels, PALETTES.valvDisease, valvDiseaseData);
+        }
+    });
+
+    function confirmarDescargaAPK(event) {
+        event.preventDefault();
+        Swal.fire({
+            title: 'Descargar aplicación móvil',
+            text: '¿Deseas descargar el archivo APK de la aplicación de adquisición de sonidos cardíacos?',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonColor: '#3d7293',
+            cancelButtonColor: '#6c757d',
+            confirmButtonText: 'Sí, descargar',
+            cancelButtonText: 'Cancelar'
+        }).then((result) => {
+            if (result.isConfirmed) window.location.href = '/dashboard/apk/download';
+        });
+    }
+
+    function exportarReporte(format) {
+        const url = new URL(window.location.href);
+        const params = new URLSearchParams(url.search);
+        let exportUrl = `/dashboard/export?format=${format}`;
+        for (let [key, value] of params.entries()) {
+            if (value && key !== 'format') exportUrl += `&${encodeURIComponent(key)}=${encodeURIComponent(value)}`;
+        }
+        Swal.fire({
+            title: `Exportar a ${format.toUpperCase()}`,
+            text: 'Se generará el reporte con los filtros actuales. ¿Deseas continuar?',
+            icon: 'info',
+            showCancelButton: true,
+            confirmButtonColor: '#3d7293',
+            confirmButtonText: 'Exportar',
+            cancelButtonText: 'Cancelar'
+        }).then((result) => {
+            if (result.isConfirmed) window.location.href = exportUrl;
+        });
+    }
+
+    document.querySelectorAll('a[href*="/dashboard/export"]').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            const format = btn.href.includes('pdf') ? 'pdf' : 'excel';
+            exportarReporte(format);
+        });
+    });
+</script>
+</body>
+</html>
